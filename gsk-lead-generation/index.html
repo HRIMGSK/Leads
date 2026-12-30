@@ -1,0 +1,108 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GSK Lead Generation</title><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 "Segoe UI",system-ui,sans-serif;background:#eef1f7;color:#132038}
+header{background:#0b1f44;border-bottom:3px solid #c9a227;color:#fff;padding:14px max(16px,calc((100% - 1150px)/2));display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}header img{width:min(260px,75vw)}h1{margin:0;font-size:22px;font-weight:600}
+main{max-width:1180px;margin:auto;padding:18px}section{background:#fff;border:1px solid #d8deea;border-radius:10px;padding:20px;margin-bottom:16px}
+label{display:block;margin-bottom:12px;font-weight:600}fieldset label,label small{font-weight:400}
+input:not([type=checkbox]),select,textarea{width:100%;padding:10px;border:1px solid #b9c3d6;border-radius:6px;font:inherit;background:#fff;color:inherit}
+:focus-visible{outline:3px solid #c9a227}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+fieldset{border:1px solid #d8deea;border-radius:8px;margin:0 0 12px}fieldset label{display:inline-block;margin:4px 14px 4px 0}
+button,.wa{background:#1d4ed8;color:#fff;border:0;border-radius:6px;padding:9px 16px;margin:2px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.5}
+.tab{background:#dfe5f2;color:#0b1f44}.tab.on{background:#0b1f44;color:#fff}.wa{background:#128c7e}
+#stats{display:flex;flex-wrap:wrap;gap:24px;margin:12px 0}#stats b{display:block;font-size:26px;color:#1d4ed8}
+.scroll{overflow:auto;max-height:70vh}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e3e7ef;text-align:left;vertical-align:top}th{position:sticky;top:0;background:#0b1f44;color:#fff;white-space:nowrap}tbody tr:nth-child(even){background:#f6f8fc}td select,td input{min-width:140px}a{color:#1d4ed8}
+</style></head><body>
+<header><img src="logo.png" alt="Ningbo GSK"><h1>GSK Lead Generation</h1></header>
+<main><section><form id="form">
+<div class="two"><label>Country<select id="country" required><option value="">Loading countries…</option></select></label>
+<label>City (optional)<select id="city" disabled><option value="">All cities</option></select></label></div>
+<label>Business type<select id="type"><option value="auto spare parts wholesaler">Wholesaler</option><option value="auto spare parts importer">Importer</option><option value="auto parts distributor">Distributor</option><option value="car spare parts retail shop">Retail shop</option><option value="engine parts dealer">Engine parts dealer</option><option value="truck and bus spare parts supplier">Truck and bus parts</option></select></label>
+<fieldset><legend>Social media and contacts</legend><label><input type="checkbox" id="all" checked> Select all</label><span id="channels"></span></fieldset>
+<label>Description (optional, added to the web search links)<textarea id="desc" rows="2" placeholder="Example: truck engine parts importer"></textarea></label>
+<label>AI research key (optional, your own Claude API key)<input id="key" type="password" autocomplete="off" style="width:100%;padding:9px"><small>With a key, AI searches the web and rates each business. Usage is billed to your Anthropic account. The key is not saved; do not use this on a shared computer. Without a key, the free map search is used.</small></label>
+<button id="go">Submit</button></form></section>
+<section><label>WhatsApp introduction message<textarea id="msg" rows="3">Hello {name}, this is Ningbo GSK Automobile Parts from China. We supply engine and mechanical spare parts for cars, buses and trucks. May we send you our product list?</textarea><small>{name} is replaced with the business name.</small></label></section>
+<section><button type="button" class="tab on" data-tab="results">Search results</button><button type="button" class="tab" data-tab="saved">Saved leads</button>
+<div id="stats"></div><div class="two"><input id="filter" placeholder="Filter by name, city, status or note" aria-label="Filter"><label><input type="checkbox" id="only"> Only businesses with a selected contact</label></div>
+<p id="status" role="status">Choose a country, then press Submit.</p><div id="web"></div><div class="scroll" id="table"></div>
+<button id="csv" hidden>Download for Excel</button>
+<p><small>Business data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Listings can be incomplete or out of date, so check each business before contacting it.</small></p></section></main>
+<footer style="background:#0b1f44;border-top:3px solid #c9a227;color:#fff;text-align:center;padding:18px">
+<a href="https://wa.me/8801738817231" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;background:#128c7e;color:#fff;text-decoration:none;padding:9px 16px;border-radius:24px">
+<img src="https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/whatsapp.svg" alt="WhatsApp" width="22" height="22" style="filter:invert(1)">WhatsApp: 01738817231</a>
+<p style="margin:12px 0 0">© 2026 Partho Das. All rights reserved.<br>Designed and developed by Partho Das.</p></footer>
+
+<script>
+const DATA='https://cdn.jsdelivr.net/npm/country-state-city@3.2.1/lib/assets/';
+const CH={instagram:'Instagram',facebook:'Facebook',linkedin:'LinkedIn',tiktok:'TikTok',website:'Website',email:'Email',phone:'Phone',whatsapp:'WhatsApp'};
+const $=id=>document.getElementById(id),esc=v=>String(v).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const a=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`,google=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+let cities=null,list=[],data=[],rows=[],heads=[];
+$('channels').innerHTML=Object.entries(CH).map(([k,v])=>`<label><input type="checkbox" name="ch" value="${k}" checked> ${v}</label>`).join('');
+const boxes=()=>[...document.querySelectorAll('[name=ch]')];
+$('all').onchange=()=>{boxes().forEach(b=>b.checked=$('all').checked);render()};
+$('channels').onchange=()=>{$('all').checked=boxes().every(b=>b.checked);render()};
+const picked=()=>boxes().filter(b=>b.checked).map(b=>b.value),safe=v=>/^https?:\/\//i.test(v||'')?v:'';
+let tab='results',saved=[],shown=[];
+try{saved=JSON.parse(localStorage.getItem('gsk_saved'))||[]}catch{}
+const keep=()=>{try{localStorage.setItem('gsk_saved',JSON.stringify(saved))}catch{alert('This browser could not save the lead.')}};
+const STAT=['New','Contacted','Interested','Not interested','Customer'],id=d=>d.name+'|'+d.loc;
+function wa(d){const v=d.c.whatsapp||d.c.phone||'',m=v.match(/wa\.me\/(\d+)/),n=m?m[1]:/^\s*(\+|00)/.test(v)?v.split(/[;,\/]/)[0].replace(/\D/g,'').replace(/^00/,''):'';
+ return n?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent($('msg').value.replaceAll('{name}',d.name))}">WhatsApp</a>`:''}
+function render(){const ch=picked(),mine=tab==='saved',all=mine?saved:data,f=$('filter').value.toLowerCase(),ai=all.some(d=>d.fit);
+ shown=all.filter(d=>(!f||JSON.stringify(d).toLowerCase().includes(f))&&(!$('only').checked||ch.some(k=>d.c[k])));
+ const extra=d=>[...(ai?[d.fit||'',d.why||'',d.source||'']:[]),...(mine?[d.status,d.note]:[])];
+ heads=['Business','Location',...ch.map(k=>CH[k]),...(ai?['AI fit','AI reason','Source']:[]),...(mine?['Status','Note']:[])];
+ rows=shown.map(d=>[d.name,d.loc,...ch.map(k=>d.c[k]||''),...extra(d)]);
+ $('stats').innerHTML=[['Shown',shown.length],['With phone or WhatsApp',shown.filter(d=>d.c.phone||d.c.whatsapp).length],['With email',shown.filter(d=>d.c.email).length],['Saved leads',saved.length]].map(x=>`<div><b>${x[1]}</b>${x[0]}</div>`).join('');
+ $('csv').hidden=!rows.length;
+ const cell=(v,i,d)=>{if(mine&&i===heads.length-2)return`<select data-i="${shown.indexOf(d)}" data-k="status">${STAT.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+  if(mine&&i===heads.length-1)return`<input data-i="${shown.indexOf(d)}" data-k="note" value="${esc(v||'')}" aria-label="Note">`;
+  if(v)return safe(v)?a(v,'Open'):esc(v);
+  return i>1&&i<ch.length+2?a(google(`"${d.name}" ${d.place} ${CH[ch[i-2]]}`),'Search'):'Not found'};
+ $('table').innerHTML=rows.length?`<table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map((r,n)=>{const d=shown[n],has=saved.some(x=>id(x)===id(d));return`<tr>${r.map((v,i)=>`<td>${cell(v,i,d)}</td>`).join('')}<td>${wa(d)}<button type="button" data-act="${n}" ${!mine&&has?'disabled':''}>${mine?'Remove':has?'Saved':'Save'}</button></td></tr>`}).join('')}</tbody></table>`:`<p>${mine?'No saved leads match. Save a business from the search results.':'No results to show.'}</p>`}
+function show(t){tab=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));render()}
+document.addEventListener('click',e=>{const t=e.target.dataset;if(t.tab)show(t.tab);
+ if(t.act){const d=shown[t.act];if(tab==='saved'){if(!confirm('Remove this saved lead?'))return;saved=saved.filter(x=>x!==d)}else saved.push({...d,status:'New',note:''});keep();render()}});
+$('table').onchange=e=>{const t=e.target.dataset;if(t.k){shown[t.i][t.k]=e.target.value;keep()}};
+$('filter').oninput=$('only').onchange=$('msg').onchange=render;
+async function research(key,place,term){const messages=[{role:'user',content:`Search the web for B2B automotive spare parts businesses (wholesalers, importers, distributors, dealers) in ${place}. Focus: ${term}. Exclude private individuals and enthusiasts. Reply with only a JSON array of up to 15 objects with keys name, city, ${Object.keys(CH).join(', ')}, source, fit (High, Medium or Low as a buyer for a parts manufacturer), why (under 15 words). source is the URL of a search result that shows the business. Use full URLs for social profiles and website. Use null for anything you did not see in a search result. Never guess.`}];
+ const seen=new Set();let text='';
+ for(let n=0;n<4;n++){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-6',max_tokens:16000,messages,tools:[{type:'web_search_20250305',name:'web_search',max_uses:8}]})});
+  const d=await r.json();if(!r.ok)throw Error(d.error?.message||'Request failed');
+  for(const b of d.content){if(b.type==='text')text+=b.text;if(b.type==='web_search_tool_result'&&Array.isArray(b.content))b.content.forEach(x=>seen.add(x.url))}
+  if(d.stop_reason!=='pause_turn')break;messages.push({role:'assistant',content:d.content})}
+ const found=JSON.parse(text.slice(text.indexOf('['),text.lastIndexOf(']')+1));
+ return found.filter(x=>x.name&&seen.has(x.source)).map(x=>({place,name:String(x.name),loc:x.city||place,source:safe(x.source),fit:x.fit||'Low',why:x.why||'',c:Object.fromEntries(Object.keys(CH).map(k=>[k,x[k]?String(x[k]):'']))}))}
+const load=async f=>{const r=await fetch(DATA+f);if(!r.ok)throw Error();return r.json()};
+load('country.json').then(d=>$('country').innerHTML='<option value="">Select a country</option>'+d.map(c=>`<option value="${esc(c.isoCode)}">${esc(c.name)}</option>`).join(''))
+.catch(()=>$('status').textContent='Countries could not load. Check your internet connection and refresh.');
+$('country').onchange=async()=>{const code=$('country').value,sel=$('city');sel.disabled=true;list=[];sel.innerHTML='<option value="">Loading cities…</option>';
+ try{cities=cities||await load('city.json');if(code!==$('country').value)return;
+  const seen=new Set();list=cities.filter(c=>c[1]===code&&!seen.has(c[0])&&seen.add(c[0])).sort((x,y)=>x[0].localeCompare(y[0]));
+  sel.innerHTML='<option value="">All cities</option>'+list.map((c,i)=>`<option value="${i}">${esc(c[0])}</option>`).join('');sel.disabled=false}
+ catch{sel.innerHTML='<option value="">All cities</option>';$('status').textContent='Cities could not load. You can still search the whole country.'}};
+function found(t,k){let v=k==='website'?t.website||t['contact:website']:t['contact:'+k]||t[k];if(!v)return'';v=v.split(';')[0].trim();
+ if(k==='email'||k==='phone'||k==='whatsapp')return v;
+ if(/^https?:\/\//i.test(v))return v;
+ return k==='website'||v.includes('.com/')?'https://'+v:`https://www.${k}.com/${k==='linkedin'?'company/':k==='tiktok'?'@':''}${v.replace(/^@/,'')}`}
+$('form').onsubmit=async e=>{e.preventDefault();
+ const code=$('country').value,c=list[$('city').value===''?-1:+$('city').value],ch=boxes().filter(b=>b.checked).map(b=>b.value),desc=$('desc').value.trim();
+ if(!code)return;if(!ch.length){$('status').textContent='Select at least one social media or contact option.';return}
+ const place=(c?c[0]+', ':'')+$('country').selectedOptions[0].text,term=(desc?desc+' ':'')+$('type').value;
+ $('web').innerHTML='<p><b>Search the web:</b> '+ch.map(k=>a(google(['instagram','facebook','linkedin','tiktok'].includes(k)?`site:${k}.com ${term} ${place}`:`${term} ${place} ${CH[k]}`),CH[k])).join(' | ')+'</p>';
+ data=[];show('results');$('go').disabled=true;$('status').textContent='Searching for businesses. This can take up to a minute…';
+ const key=$('key').value.trim();
+ try{if(key){$('status').textContent='AI is searching and analysing. This can take a few minutes…';data=await research(key,place,term)}
+  else{const scope=c&&c[3]&&c[4]?`(around:25000,${+c[3]},${+c[4]})`:'(area.a)';
+   const q=`[out:json][timeout:60];area["ISO3166-1"="${code}"][admin_level=2]->.a;(nwr["shop"~"^(car_parts|truck_parts)$"]${scope};nwr["shop"="wholesale"]["wholesale"="car_parts"]${scope};);out center tags 500;`;
+   const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw Error('The map service is busy. Wait a minute and try again.');
+   const d=await r.json();if(d.remark)throw Error('The search was too large. Choose a city.');
+   data=d.elements.map(x=>x.tags||{}).filter(t=>t.name).map(t=>({place,name:t['name:en']||t.name,loc:t['addr:city']||place,c:Object.fromEntries(Object.keys(CH).map(k=>[k,found(t,k)]))}))}
+  render();$('status').textContent=data.length?`${data.length} businesses found for ${place}. Check the details before contacting them.`:`No businesses found for ${place}. Use the web search links.`}
+ catch(err){$('status').textContent='Search failed: '+err.message}
+ $('go').disabled=false};
+$('csv').onclick=()=>{const cell=v=>{v=String(v);if(/^[=@]|^[+-](?![\d ()-]*$)/.test(v))v="'"+v;return`"${v.replace(/"/g,'""')}"`};
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+[heads,...rows].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));l.download='gsk-leads.csv';l.click()};
+render();
+</script></body></html>
